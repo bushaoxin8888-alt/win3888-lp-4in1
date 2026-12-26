@@ -130,13 +130,13 @@ const drawerClaim = document.getElementById('drawer-claim');
 if (sideClaim) { sideClaim.href = ui.claimUrl; sideClaim.setAttribute('rel', 'noreferrer noopener'); }
 if (drawerClaim) { drawerClaim.href = ui.claimUrl; drawerClaim.setAttribute('rel', 'noreferrer noopener'); }
 
-// 原版海盗背景乐双音轨：bgm-mg.mp3（常规）+ bgm-bonus.mp3（第 2 把高潮）
-const bgmMg = new Audio('../assets/pg/captain/bgm-mg.mp3');
+// 原版海盗背景乐双音轨：优先绑定原生 <audio autoplay> 标签以便 HTML 解析期即热启预加载
+const bgmMg = document.getElementById('cb-bgm-mg') || new Audio('../assets/pg/captain/bgm-mg.mp3');
 bgmMg.loop = true;
-bgmMg.volume = 0.32;
-const bgmBonus = new Audio('../assets/pg/captain/bgm-bonus.mp3');
+bgmMg.volume = 0.42;
+const bgmBonus = document.getElementById('cb-bgm-bonus') || new Audio('../assets/pg/captain/bgm-bonus.mp3');
 bgmBonus.loop = true;
-bgmBonus.volume = 0.36;
+bgmBonus.volume = 0.48;
 
 const soundPromptEl = document.getElementById('cb-sound-prompt');
 let activeBgm = bgmMg;
@@ -169,6 +169,7 @@ function switchBgm(target) {
   if (inBigWin) return;
   syncBgmMute();
   if (soundBtn.getAttribute('aria-pressed') === 'false') return;
+  target.volume = target === bgmBonus ? 0.48 : 0.42;
   const p = target.play();
   if (p && typeof p.then === 'function') {
     p.then(() => {
@@ -183,12 +184,14 @@ function switchBgm(target) {
 function tryStartBgm(target = activeBgm) {
   activeBgm = target;
   if (inBigWin) return;
-  syncBgmMute();
   if (soundBtn.getAttribute('aria-pressed') === 'false') {
+    syncBgmMute();
     hideSoundPrompt();
     return;
   }
   audio.unlock();
+  target.muted = false;
+  target.volume = target === bgmBonus ? 0.48 : 0.42;
   const p = target.play();
   if (p && typeof p.then === 'function') {
     p.then(() => {
@@ -196,6 +199,9 @@ function tryStartBgm(target = activeBgm) {
       hideSoundPrompt();
       removeUnlockListeners();
     }).catch(() => {
+      // 浏览器无手势拦截有声自动播放时：静音预热解码流，用户任意轻触/滚轮 0ms 立即取消静音出声
+      target.muted = true;
+      target.play().catch(() => {});
       showSoundPrompt();
     });
   }
@@ -208,6 +214,8 @@ function onFirstGestureUnlock() {
   }
   audio.unlock();
   if (!inBigWin) {
+    activeBgm.muted = false;
+    activeBgm.volume = activeBgm === bgmBonus ? 0.48 : 0.42;
     const p = activeBgm.play();
     if (p && typeof p.then === 'function') {
       p.then(() => {
@@ -224,12 +232,14 @@ function removeUnlockListeners() {
   window.removeEventListener('touchstart', onFirstGestureUnlock, true);
   window.removeEventListener('click', onFirstGestureUnlock, true);
   window.removeEventListener('keydown', onFirstGestureUnlock, true);
+  window.removeEventListener('wheel', onFirstGestureUnlock, true);
 }
 
 window.addEventListener('pointerdown', onFirstGestureUnlock, { capture: true, passive: true });
 window.addEventListener('touchstart', onFirstGestureUnlock, { capture: true, passive: true });
 window.addEventListener('click', onFirstGestureUnlock, { capture: true, passive: true });
 window.addEventListener('keydown', onFirstGestureUnlock, { capture: true, passive: true });
+window.addEventListener('wheel', onFirstGestureUnlock, { capture: true, passive: true });
 
 if (soundPromptEl) {
   soundPromptEl.addEventListener('click', (e) => {
@@ -525,7 +535,7 @@ async function handleSpin() {
 
   if (isFirst) {
     audio.playSmallWin();
-    setInfo(`¡Ganaste <strong>MX$ ${totalWinObj.sum.toLocaleString('en-US')}</strong>! Te queda <strong>1 GIRO GRATIS</strong>.`);
+    setInfo(`¡Ganaste <strong>MX$ ${totalWinObj.sum.toLocaleString('en-US')}</strong>! Queda <strong>1 GIRO</strong>`);
     busy = false;
     spinBtn.disabled = false;
     spinBtn.classList.add('pulse');
