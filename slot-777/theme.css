@@ -1,0 +1,23 @@
+/* 方案 A：黑金 + 霓虹翡翠 + PG 满屏爆金原画氛围背景 */
+:root {
+  --accent: #ffce41;
+  --accent2: #22e58b;
+  --bg-grad:
+    radial-gradient(ellipse at 68% 52%, rgba(16, 185, 118, 0.24), transparent 52%),
+    linear-gradient(90deg, rgba(4, 7, 13, 0.92) 0%, rgba(6, 12, 16, 0.68) 42%, rgba(10, 14, 18, 0.42) 100%),
+    url('../assets/pg/bg/bg-slot.jpg') center/cover no-repeat;
+  --scrim-desktop: linear-gradient(90deg, #04070df0 0%, #04070da8 32%, transparent 62%);
+  --modal-bg: radial-gradient(ellipse at top, #0f3d2d 0%, #0b0e14 68%);
+  --btn-grad: linear-gradient(180deg, #fff5a8 0%, #ffc531 56%, #e1880f 100%);
+  --btn-edge: #7c3804;
+  --btn-glow: rgba(255, 192, 42, 0.58);
+  --tag-bg: rgba(34, 229, 139, 0.14);
+  --tag-border: rgba(34, 229, 139, 0.48);
+}
+#bg {
+  filter: saturate(1.12) brightness(0.72);
+}
+.tag i {
+  background: #22e58b;
+  box-shadow: 0 0 12px 2px #22e58b;
+}

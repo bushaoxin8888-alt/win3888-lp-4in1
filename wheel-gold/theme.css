@@ -1,0 +1,23 @@
+/* 方案 B：深紫皇室舞台 + PG 黄金王座神殿原画背景 */
+:root {
+  --accent: #ffd24a;
+  --accent2: #d87bff;
+  --bg-grad:
+    radial-gradient(ellipse at 68% 48%, rgba(162, 68, 255, 0.28), transparent 54%),
+    linear-gradient(90deg, rgba(10, 4, 22, 0.92) 0%, rgba(22, 8, 42, 0.68) 42%, rgba(28, 10, 44, 0.46) 100%),
+    url('../assets/pg/bg/bg-wheel.jpg') center/cover no-repeat;
+  --scrim-desktop: linear-gradient(90deg, #090415ee 0%, #090415a8 32%, transparent 62%);
+  --modal-bg: radial-gradient(ellipse at top, #4b1d78 0%, #110820 68%);
+  --btn-grad: linear-gradient(180deg, #fff6b3 0%, #ffc837 56%, #e1880f 100%);
+  --btn-edge: #6f2d04;
+  --btn-glow: rgba(255, 200, 58, 0.56);
+  --tag-bg: rgba(216, 123, 255, 0.16);
+  --tag-border: rgba(216, 123, 255, 0.52);
+}
+#bg {
+  filter: saturate(1.1) brightness(0.66) hue-rotate(-14deg);
+}
+.tag i {
+  background: #ffd24a;
+  box-shadow: 0 0 12px 2px #ffd24a;
+}

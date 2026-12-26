@@ -1,0 +1,23 @@
+/* 方案 C：PG 幽暗宝藏洞穴金山原画背景 + 玛雅翡翠火光 */
+:root {
+  --accent: #ffbf33;
+  --accent2: #1ff0b8;
+  --bg-grad:
+    radial-gradient(ellipse at 68% 58%, rgba(255, 146, 36, 0.22), transparent 52%),
+    linear-gradient(90deg, rgba(8, 6, 4, 0.92) 0%, rgba(16, 12, 8, 0.66) 42%, rgba(12, 10, 8, 0.36) 100%),
+    url('../assets/pg/bg/bg-chest.jpg') center/cover no-repeat;
+  --scrim-desktop: linear-gradient(90deg, #090604ee 0%, #090604a6 32%, transparent 62%);
+  --modal-bg: radial-gradient(ellipse at top, #11473c 0%, #160d07 68%);
+  --btn-grad: linear-gradient(180deg, #fff5aa 0%, #ffbf2e 58%, #db7a0a 100%);
+  --btn-edge: #6f3102;
+  --btn-glow: rgba(255, 174, 34, 0.6);
+  --tag-bg: rgba(31, 240, 184, 0.14);
+  --tag-border: rgba(31, 240, 184, 0.5);
+}
+#bg {
+  filter: saturate(1.12) brightness(0.76);
+}
+.tag i {
+  background: #1ff0b8;
+  box-shadow: 0 0 12px 2px #1ff0b8;
+}

@@ -1,0 +1,23 @@
+/* 方案 D：深绯红 + PG 耀金王座神殿原画背景（PG 基因） */
+:root {
+  --accent: #ffd24a;
+  --accent2: #ff425c;
+  --bg-grad:
+    radial-gradient(ellipse at 68% 52%, rgba(226, 36, 56, 0.32), transparent 54%),
+    linear-gradient(90deg, rgba(22, 3, 6, 0.92) 0%, rgba(56, 8, 14, 0.66) 42%, rgba(44, 6, 12, 0.42) 100%),
+    url('../assets/pg/bg/bg-pot.jpg') center/cover no-repeat;
+  --scrim-desktop: linear-gradient(90deg, #140205f0 0%, #140205a8 32%, transparent 62%);
+  --modal-bg: radial-gradient(ellipse at top, #70111f 0%, #1b0509 68%);
+  --btn-grad: linear-gradient(180deg, #fff6b0 0%, #ffc633 56%, #e4840c 100%);
+  --btn-edge: #6d1904;
+  --btn-glow: rgba(255, 188, 38, 0.62);
+  --tag-bg: rgba(255, 66, 92, 0.18);
+  --tag-border: rgba(255, 210, 74, 0.54);
+}
+#bg {
+  filter: saturate(1.18) brightness(0.72);
+}
+.tag i {
+  background: #ffd24a;
+  box-shadow: 0 0 12px 2px #ffd24a;
+}
