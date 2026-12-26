@@ -124,10 +124,8 @@ const ui = initLandingUI({
   onReset: () => resetGame(),
 });
 
-// 同步侧边栏与抽屉内无痕跳转 143 链接
-const sideClaim = document.getElementById('side-claim');
+// 同步抽屉内无痕跳转 143 链接（左侧按钮改为触发本地免费旋转，不外跳）
 const drawerClaim = document.getElementById('drawer-claim');
-if (sideClaim) { sideClaim.href = ui.claimUrl; sideClaim.setAttribute('rel', 'noreferrer noopener'); }
 if (drawerClaim) { drawerClaim.href = ui.claimUrl; drawerClaim.setAttribute('rel', 'noreferrer noopener'); }
 
 // 原版海盗背景乐双音轨：优先绑定原生 <audio autoplay> 标签以便 HTML 解析期即热启预加载
@@ -271,6 +269,9 @@ const balanceEl = document.getElementById('cb-balance');
 const betEl = document.getElementById('cb-bet');
 const winEl = document.getElementById('cb-win');
 const spinBtn = document.getElementById('go');
+const sideSpinBtn = document.getElementById('side-spin');
+const sideSpinText = document.getElementById('side-spin-text');
+const sideStatusEl = document.getElementById('cb-side-status');
 const spinBadgeEl = document.getElementById('cb-spin-badge');
 const spinHintEl = document.getElementById('cb-spin-hint');
 const turboBtn = document.getElementById('btn-turbo');
@@ -300,6 +301,16 @@ function updateHud({ win = 0, mult = 1 } = {}) {
   winEl.textContent = fmt(win);
   spinBadgeEl.textContent = String(spinsLeft);
   freeLabelEl.textContent = spinsLeft > 0 ? `${spinsLeft} GIRO${spinsLeft > 1 ? 'S' : ''} GRATIS` : '¡SÚPER PREMIO!';
+  if (sideStatusEl) {
+    sideStatusEl.innerHTML = `Giros gratis: <b>${spinsLeft} / 2</b>`;
+  }
+  if (sideSpinText) {
+    sideSpinText.textContent = spinsLeft === 2
+      ? '¡Girar Gratis Ahora!'
+      : spinsLeft === 1
+        ? '¡Último Giro x5!'
+        : '¡Premio Desbloqueado!';
+  }
   mtpSlots.forEach((slot) => {
     slot.classList.toggle('active', Number(slot.dataset.mult) === mult);
   });
@@ -519,6 +530,7 @@ async function handleSpin() {
   spinHintEl.classList.add('hidden');
   spinBtn.classList.remove('pulse');
   spinBtn.disabled = true;
+  if (sideSpinBtn) sideSpinBtn.disabled = true;
 
   spinsLeft--;
   const script = isFirst ? SPIN_1_SCRIPT : SPIN_2_SCRIPT;
@@ -538,6 +550,7 @@ async function handleSpin() {
     setInfo(`¡Ganaste <strong>MX$ ${totalWinObj.sum.toLocaleString('en-US')}</strong>! Queda <strong>1 GIRO</strong>`);
     busy = false;
     spinBtn.disabled = false;
+    if (sideSpinBtn) sideSpinBtn.disabled = false;
     spinBtn.classList.add('pulse');
     spinHintEl.textContent = '🔥 ¡Último giro x5!';
     spinHintEl.classList.remove('hidden');
@@ -572,6 +585,7 @@ function resetGame() {
   updateHud({ win: 0, mult: 1 });
   autoBtn.setAttribute('aria-pressed', 'false');
   spinBtn.disabled = false;
+  if (sideSpinBtn) sideSpinBtn.disabled = false;
   spinBtn.classList.remove('spinning');
   spinBtn.classList.add('pulse');
   spinHintEl.textContent = '👇 ¡GIRA!';
@@ -583,6 +597,9 @@ function resetGame() {
 
 /* ============ 事件绑定 ============ */
 spinBtn.addEventListener('click', handleSpin);
+if (sideSpinBtn) {
+  sideSpinBtn.addEventListener('click', handleSpin);
+}
 const reelWrapEl = document.getElementById('cb-reel-wrap');
 const infobarEl = document.querySelector('.cb-infobar');
 if (reelWrapEl) {
