@@ -130,25 +130,123 @@ const drawerClaim = document.getElementById('drawer-claim');
 if (sideClaim) { sideClaim.href = ui.claimUrl; sideClaim.setAttribute('rel', 'noreferrer noopener'); }
 if (drawerClaim) { drawerClaim.href = ui.claimUrl; drawerClaim.setAttribute('rel', 'noreferrer noopener'); }
 
-// 原版海盗背景乐 bgm-mg.mp3（首次交互后轻柔循环播放，静音开关同步控制）
-let bgmEl = null;
-function ensureBgm() {
-  if (bgmEl) {
-    if (soundBtn.getAttribute('aria-pressed') === 'true' && bgmEl.paused) {
-      bgmEl.play().catch(() => {});
-    }
+// 原版海盗背景乐双音轨：bgm-mg.mp3（常规）+ bgm-bonus.mp3（第 2 把高潮）
+const bgmMg = new Audio('../assets/pg/captain/bgm-mg.mp3');
+bgmMg.loop = true;
+bgmMg.volume = 0.32;
+const bgmBonus = new Audio('../assets/pg/captain/bgm-bonus.mp3');
+bgmBonus.loop = true;
+bgmBonus.volume = 0.36;
+
+const soundPromptEl = document.getElementById('cb-sound-prompt');
+let activeBgm = bgmMg;
+let bgmStarted = false;
+let inBigWin = false;
+
+function syncBgmMute() {
+  const muted = soundBtn.getAttribute('aria-pressed') === 'false';
+  bgmMg.muted = muted;
+  bgmBonus.muted = muted;
+}
+
+function hideSoundPrompt() {
+  if (soundPromptEl) soundPromptEl.classList.remove('show');
+}
+
+function showSoundPrompt() {
+  if (soundPromptEl && soundBtn.getAttribute('aria-pressed') === 'true') {
+    soundPromptEl.classList.add('show');
+  }
+}
+
+function switchBgm(target) {
+  const other = target === bgmMg ? bgmBonus : bgmMg;
+  try {
+    other.pause();
+    other.currentTime = 0;
+  } catch {}
+  activeBgm = target;
+  if (inBigWin) return;
+  syncBgmMute();
+  if (soundBtn.getAttribute('aria-pressed') === 'false') return;
+  const p = target.play();
+  if (p && typeof p.then === 'function') {
+    p.then(() => {
+      bgmStarted = true;
+      hideSoundPrompt();
+    }).catch(() => {
+      if (!bgmStarted) showSoundPrompt();
+    });
+  }
+}
+
+function tryStartBgm(target = activeBgm) {
+  activeBgm = target;
+  if (inBigWin) return;
+  syncBgmMute();
+  if (soundBtn.getAttribute('aria-pressed') === 'false') {
+    hideSoundPrompt();
     return;
   }
-  bgmEl = new Audio('../assets/pg/captain/bgm-mg.mp3');
-  bgmEl.loop = true;
-  bgmEl.volume = 0.28;
-  bgmEl.muted = soundBtn.getAttribute('aria-pressed') === 'false';
-  bgmEl.play().catch(() => {});
+  audio.unlock();
+  const p = target.play();
+  if (p && typeof p.then === 'function') {
+    p.then(() => {
+      bgmStarted = true;
+      hideSoundPrompt();
+      removeUnlockListeners();
+    }).catch(() => {
+      showSoundPrompt();
+    });
+  }
 }
+
+function onFirstGestureUnlock() {
+  if (soundBtn.getAttribute('aria-pressed') === 'false') {
+    removeUnlockListeners();
+    return;
+  }
+  audio.unlock();
+  if (!inBigWin) {
+    const p = activeBgm.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        bgmStarted = true;
+        hideSoundPrompt();
+        removeUnlockListeners();
+      }).catch(() => {});
+    }
+  }
+}
+
+function removeUnlockListeners() {
+  window.removeEventListener('pointerdown', onFirstGestureUnlock, true);
+  window.removeEventListener('touchstart', onFirstGestureUnlock, true);
+  window.removeEventListener('click', onFirstGestureUnlock, true);
+  window.removeEventListener('keydown', onFirstGestureUnlock, true);
+}
+
+window.addEventListener('pointerdown', onFirstGestureUnlock, { capture: true, passive: true });
+window.addEventListener('touchstart', onFirstGestureUnlock, { capture: true, passive: true });
+window.addEventListener('click', onFirstGestureUnlock, { capture: true, passive: true });
+window.addEventListener('keydown', onFirstGestureUnlock, { capture: true, passive: true });
+
+if (soundPromptEl) {
+  soundPromptEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tryStartBgm(activeBgm);
+    audio.playClick();
+  });
+}
+
 soundBtn.addEventListener('click', () => {
-  if (!bgmEl) return;
+  syncBgmMute();
   const on = soundBtn.getAttribute('aria-pressed') === 'true';
-  bgmEl.muted = !on;
+  if (!on) {
+    hideSoundPrompt();
+  } else if (!inBigWin) {
+    tryStartBgm(activeBgm);
+  }
 });
 
 /* ============ DOM 引用与状态 ============ */
@@ -402,12 +500,16 @@ async function handleSpin() {
   busy = true;
   audio.unlock();
   audio.playClick();
-  ensureBgm();
+  const isFirst = spinsLeft === 2;
+  if (isFirst) {
+    tryStartBgm(bgmMg);
+  } else {
+    switchBgm(bgmBonus);
+  }
   spinHintEl.classList.add('hidden');
   spinBtn.classList.remove('pulse');
   spinBtn.disabled = true;
 
-  const isFirst = spinsLeft === 2;
   spinsLeft--;
   const script = isFirst ? SPIN_1_SCRIPT : SPIN_2_SCRIPT;
   const totalWinObj = { sum: 0 };
@@ -435,7 +537,9 @@ async function handleSpin() {
     }
   } else {
     // 第 2 把超级爆奖：原版加农炮轰爆 + 无缝拉起《赏金船长》原版三阶段大赢秀！
-    if (bgmEl) bgmEl.pause();
+    inBigWin = true;
+    bgmMg.pause();
+    bgmBonus.pause();
     audio.playChestBurst();
     shakeShell();
     setInfo('☠️ <strong>¡SÚPER MEGA PREMIO · MX$ 3,888!</strong>');
@@ -463,14 +567,24 @@ function resetGame() {
   spinHintEl.textContent = '👇 ¡GIRA!';
   spinHintEl.classList.remove('hidden');
   setInfo('¡Toca el timón para tus <strong>2 GIROS GRATIS</strong>!');
-  if (bgmEl && soundBtn.getAttribute('aria-pressed') === 'true') {
-    bgmEl.currentTime = 0;
-    bgmEl.play().catch(() => {});
-  }
+  inBigWin = false;
+  switchBgm(bgmMg);
 }
 
 /* ============ 事件绑定 ============ */
 spinBtn.addEventListener('click', handleSpin);
+const reelWrapEl = document.getElementById('cb-reel-wrap');
+const infobarEl = document.querySelector('.cb-infobar');
+if (reelWrapEl) {
+  reelWrapEl.addEventListener('click', () => {
+    if (!busy && spinsLeft > 0) handleSpin();
+  });
+}
+if (infobarEl) {
+  infobarEl.addEventListener('click', () => {
+    if (!busy && spinsLeft > 0) handleSpin();
+  });
+}
 turboBtn.addEventListener('click', () => {
   audio.unlock();
   audio.playClick();
@@ -516,3 +630,5 @@ drawerEl.addEventListener('click', (e) => {
 buildGrid();
 updateHud({ win: 0, mult: 1 });
 resizeFx();
+// 打开页面即刻尝试播放《赏金船长》原版 BGM；若被浏览器拦截则显示轻量开启音效徽章
+tryStartBgm(bgmMg);

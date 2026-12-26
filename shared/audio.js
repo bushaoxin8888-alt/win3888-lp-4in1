@@ -20,19 +20,23 @@ const AUDIO_FILES = {
   captainBigwin: '../assets/pg/audio/captain-bigwin.mp3',
   captainEnd: '../assets/pg/audio/captain-end.mp3',
   captainCannon: '../assets/pg/audio/captain-cannon.mp3',
+  captainTotalwin: '../assets/pg/captain/bgm-totalwin.mp3',
+  captainTotalwinEnd: '../assets/pg/captain/bgm-totalwin-end.mp3',
+  captainClick: '../assets/pg/captain/sfx-click.mp3',
+  captainCount: '../assets/pg/captain/sfx-count.mp3',
 };
 
 const THEME_PRELOAD = {
   slot: ['btnClick', 'spinLoop', 'coinCount', 'cashBigwin', 'bigwinC', 'cashTotalwin', 'midasCoins'],
   wheel: ['btnClick', 'coinCount', 'midasMain', 'bigwinC', 'midasEnd', 'midasCoins'],
-  chest: ['btnClick', 'coinCount', 'captainCannon', 'bigwinA', 'bigwinB', 'bigwinC', 'captainEnd', 'midasCoins'],
+  chest: ['captainClick', 'spinLoop', 'captainCount', 'captainCannon', 'captainBigwin', 'captainTotalwin', 'captainTotalwinEnd', 'captainEnd', 'midasCoins'],
   fortune: ['btnClick', 'coinCount', 'bigwinA', 'bigwinB', 'bigwinC', 'totalwin', 'midasCoins'],
 };
 
 const THEME_BIGWIN_TRACKS = {
   slot: { 1: 'cashBigwin', 2: 'bigwinC', 3: 'cashTotalwin', end: 'midasCoins' },
   wheel: { 1: 'midasMain', 2: 'bigwinC', 3: 'midasEnd', end: 'midasCoins' },
-  chest: { 1: 'bigwinA', 2: 'bigwinB', 3: 'bigwinC', end: 'captainEnd' },
+  chest: { 1: 'captainBigwin', 2: 'captainTotalwin', 3: 'captainTotalwinEnd', end: 'captainEnd' },
   fortune: { 1: 'bigwinA', 2: 'bigwinB', 3: 'bigwinC', end: 'totalwin' },
 };
 
@@ -295,7 +299,8 @@ export function createCasinoAudio(soundBtn, themeMode = 'slot') {
 
   function playClick() {
     if (!ready()) return;
-    if (!playBuffer('btnClick', { gain: 0.72 })) {
+    const key = themeMode === 'chest' ? 'captainClick' : 'btnClick';
+    if (!playBuffer(key, { gain: 0.72 })) {
       const t = ctx.currentTime;
       tone(560, t, 0.075, 'triangle', 0.12, 820, 0.12);
     }
@@ -378,7 +383,8 @@ export function createCasinoAudio(soundBtn, themeMode = 'slot') {
   function startCoinCount() {
     if (!ready()) return;
     stopCoinCount();
-    const obj = playBuffer('coinCount', { gain: 0.48, loop: true });
+    const key = themeMode === 'chest' ? 'captainCount' : 'coinCount';
+    const obj = playBuffer(key, { gain: 0.48, loop: true });
     if (obj) countSource = obj;
   }
 
@@ -442,6 +448,10 @@ export function createCasinoAudio(soundBtn, themeMode = 'slot') {
       }
     };
     playNow();
+
+    if (theme === 'chest' && (stageIndex === 2 || stageIndex === 3)) {
+      playBuffer('captainCannon', { gain: 0.72, trackMusic: false });
+    }
 
     if (stageIndex === 'end') {
       playBuffer('midasCoins', { gain: 0.68, bus: 'music', trackMusic: true });

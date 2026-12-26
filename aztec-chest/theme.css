@@ -49,66 +49,9 @@ body.cb-body {
   font-size: clamp(19px, 2.2vw, 28px);
 }
 
-/* 桌面端左侧引导栏（仅宽屏可见） */
+/* 隐藏桌面端左侧栏，让机台 100% 居中作为唯一视觉焦点 */
 .cb-side-info {
-  display: none;
-}
-@media (min-width: 980px) {
-  .cb-side-info {
-    position: fixed;
-    left: clamp(28px, 5vw, 84px);
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 8;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    width: min(32vw, 410px);
-  }
-  .cb-side-info h1 {
-    font-size: clamp(38px, 4.2vw, 62px);
-    line-height: 0.98;
-  }
-  .cb-side-info .sub {
-    margin: 12px 0 18px;
-    font-size: 16px;
-    line-height: 1.48;
-  }
-  .cb-side-perks {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 20px;
-  }
-  .cb-side-perks span {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 13px;
-    border-radius: 12px;
-    background: rgba(16, 8, 4, 0.72);
-    border: 1px solid rgba(255, 206, 65, 0.35);
-    font-size: 13px;
-    font-weight: 700;
-    color: #ffe8a3;
-    backdrop-filter: blur(8px);
-  }
-  .cb-side-link {
-    display: inline-flex;
-    align-items: center;
-    padding: 11px 20px;
-    border-radius: 99px;
-    background: linear-gradient(180deg, #ffe784, #eba116);
-    color: #241002;
-    font-weight: 900;
-    font-size: 14px;
-    text-decoration: none;
-    box-shadow: 0 6px 20px rgba(255, 174, 34, 0.42);
-    transition: transform 0.16s;
-  }
-  .cb-side-link:hover {
-    transform: translateY(-2px) scale(1.03);
-  }
+  display: none !important;
 }
 
 /* 核心 1:1 竖屏 PG 机台容器 */
@@ -128,15 +71,45 @@ body.cb-body {
 }
 @media (min-width: 980px) {
   .cb-shell {
-    left: auto;
-    right: max(4vw, calc(50vw - 490px));
-    top: calc(50% + 26px);
-    transform: translateY(-50%);
-    height: min(87dvh, 780px);
-    width: min(432px, calc(min(87dvh, 780px) * 0.545));
+    left: 50%;
+    right: auto;
+    top: calc(50% + 22px);
+    transform: translate(-50%, -50%);
+    height: min(90dvh, 800px);
+    width: min(440px, calc(min(90dvh, 800px) * 0.545));
     border-radius: 24px;
   }
 }
+@media (max-height: 700px) {
+  .cb-pill {
+    padding: 4px 3px;
+    gap: 2px;
+  }
+  .cb-pill .p-ico {
+    font-size: 9.5px;
+  }
+  .cb-pill .p-tag {
+    font-size: 8px;
+    padding: 1px 3px;
+  }
+  .cb-pill .p-val {
+    font-size: 9px;
+  }
+  .cb-legal {
+    font-size: 8.5px;
+    margin-top: 1px;
+  }
+  .cb-free-pill {
+    padding: 3px 10px;
+    font-size: 9.5px;
+  }
+  .cb-spin-btn .s-badge {
+    min-width: 19px;
+    height: 19px;
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 979px) {
   .cb-shell {
     width: 100vw;
@@ -154,20 +127,12 @@ body.cb-body {
   45% { transform: translate(calc(-50% + 6px), calc(-50% - 4px)); }
   70% { transform: translate(calc(-50% - 4px), calc(-50% + 2px)); }
 }
-@media (min-width: 980px) {
-  @keyframes cbShake {
-    0%, 100% { transform: translateY(-50%); }
-    22% { transform: translate(-7px, calc(-50% + 5px)); }
-    45% { transform: translate(6px, calc(-50% - 4px)); }
-    70% { transform: translate(-4px, calc(-50% + 2px)); }
-  }
-}
 
 /* ============ 上半屏：船长 + 金山 + 木台 + 黄金舵轮倍率盘 ============ */
 .cb-stage {
   position: relative;
-  flex: 1 1 41%;
-  min-height: 235px;
+  flex: 1 1 0;
+  min-height: 112px;
   overflow: hidden;
   background: #1a1008;
 }
@@ -241,13 +206,60 @@ body.cb-body {
   animation: pulse 1.3s infinite;
 }
 
+/* 浏览器拦截自动播放时的轻量开启音效按钮（播放成功即隐藏） */
+.cb-sound-prompt {
+  position: absolute;
+  top: max(70px, calc(env(safe-area-inset-top) + 64px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, rgba(46, 22, 4, 0.92), rgba(20, 9, 2, 0.95));
+  border: 1.5px solid rgba(255, 214, 72, 0.88);
+  color: #ffe878;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 196, 46, 0.4);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s 0.25s, transform 0.15s ease;
+}
+.cb-sound-prompt.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.25s ease, visibility 0s 0s, transform 0.15s ease;
+  animation: cbSoundPulse 1.8s ease-in-out infinite;
+}
+.cb-sound-prompt:hover {
+  transform: translateX(-50%) scale(1.06);
+}
+@media (min-width: 980px) {
+  .cb-sound-prompt {
+    top: 38px;
+  }
+}
+@keyframes cbSoundPulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), 0 0 10px rgba(255, 196, 46, 0.35); }
+  50% { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), 0 0 20px rgba(255, 216, 72, 0.85); }
+}
+
 /* 原版黄金半圆舵轮倍率盘 */
 .cb-mtp-wrap {
   position: absolute;
   left: 50%;
-  bottom: -10px;
+  bottom: -8px;
   transform: translateX(-50%);
-  width: min(60%, 242px);
+  height: min(64%, 134px);
+  width: auto;
+  max-width: 62%;
   aspect-ratio: 428 / 235;
   z-index: 4;
   pointer-events: none;
@@ -293,10 +305,11 @@ body.cb-body {
 .cb-infobar {
   position: relative;
   flex: 0 0 auto;
-  margin-top: -38px;
+  margin-top: clamp(-38px, -4.4dvh, -20px);
   z-index: 9;
   width: 100%;
   padding: 0 6px;
+  cursor: pointer;
 }
 .cb-infobar-img {
   display: block;
@@ -306,15 +319,15 @@ body.cb-body {
 }
 .cb-infobar-text {
   position: absolute;
-  left: 11%;
-  right: 11%;
+  left: 12%;
+  right: 12%;
   top: 52%;
   bottom: 15%;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: clamp(11px, 3.1vw, 13.5px);
+  font-size: clamp(9px, min(2.85vw, 1.75dvh), 12.5px);
   font-weight: 800;
   color: #fff4c8;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
@@ -333,13 +346,14 @@ body.cb-body {
   flex: 0 0 auto;
   z-index: 7;
   padding: 0 4px;
-  margin-top: -12px;
+  margin-top: clamp(-12px, -1.4dvh, -6px);
 }
 .cb-reel-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 756 / 568;
   overflow: hidden;
+  cursor: pointer;
 }
 .cb-reel-back {
   position: absolute;
@@ -486,11 +500,11 @@ body.cb-body {
 /* ============ 底部 WIN3888 经典操控台（上排三胶囊 + 下排 6 键） ============ */
 .cb-footer {
   position: relative;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 10px 10px max(8px, env(safe-area-inset-bottom));
+  padding: clamp(6px, 1.1dvh, 10px) 10px max(6px, env(safe-area-inset-bottom));
   background:
     linear-gradient(180deg, rgba(16, 8, 4, 0.48) 0%, rgba(12, 6, 3, 0.88) 100%),
     url('../assets/pg/captain/ui-footer.jpg') center bottom/cover no-repeat;
@@ -547,11 +561,11 @@ body.cb-body {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 6px 4px 2px;
+  padding: clamp(3px, 0.7dvh, 6px) 4px 1px;
 }
 .cb-key {
   width: 44px;
-  height: 48px;
+  height: clamp(38px, 5.8dvh, 48px);
   border: 0;
   background: none;
   color: #ffd86b;
@@ -570,8 +584,8 @@ body.cb-body {
   transform: scale(0.92);
 }
 .cb-key .k-ring {
-  width: 30px;
-  height: 30px;
+  width: clamp(24px, 3.8dvh, 30px);
+  height: clamp(24px, 3.8dvh, 30px);
   border-radius: 50%;
   border: 2px solid rgba(255, 212, 82, 0.72);
   background: rgba(0, 0, 0, 0.42);
@@ -590,8 +604,8 @@ body.cb-body {
   letter-spacing: 0.05em;
 }
 .cb-pm {
-  width: 38px;
-  height: 38px;
+  width: clamp(32px, 4.8dvh, 38px);
+  height: clamp(32px, 4.8dvh, 38px);
   border-radius: 50%;
   border: 1.5px solid rgba(255, 206, 65, 0.52);
   background: rgba(16, 8, 3, 0.65);
@@ -620,8 +634,8 @@ body.cb-body {
 }
 .cb-spin-btn {
   position: relative;
-  width: clamp(84px, 22vw, 96px);
-  height: clamp(84px, 22vw, 96px);
+  width: clamp(62px, min(19vw, 10.6dvh), 92px);
+  height: clamp(62px, min(19vw, 10.6dvh), 92px);
   border: 0;
   background: none;
   padding: 0;
@@ -777,6 +791,36 @@ body.cb-body {
   padding: 13px 16px;
   font-size: 15px;
   animation: none !important;
+}
+
+@media (max-height: 700px) {
+  .cb-pill {
+    padding: 4px 3px;
+    gap: 2px;
+  }
+  .cb-pill .p-ico {
+    font-size: 9.5px;
+  }
+  .cb-pill .p-tag {
+    font-size: 8px;
+    padding: 1px 3px;
+  }
+  .cb-pill .p-val {
+    font-size: 9px;
+  }
+  .cb-legal {
+    font-size: 8.5px;
+    margin-top: 1px;
+  }
+  .cb-free-pill {
+    padding: 3px 10px;
+    font-size: 9.5px;
+  }
+  .cb-spin-btn .s-badge {
+    min-width: 19px;
+    height: 19px;
+    font-size: 11px;
+  }
 }
 
 @media (max-width: 979px) {
