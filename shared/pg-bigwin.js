@@ -32,9 +32,9 @@ const THEME_TITLE_SETS = {
     '../assets/pg/titles/midas-super.png',
   ],
   chest: [
-    '../assets/pg/titles/midas-gran.png',
-    '../assets/pg/titles/midas-mega.png',
-    '../assets/pg/titles/cash-super.png',
+    '../assets/pg/captain/cap-gran.png',
+    '../assets/pg/captain/cap-mega.png',
+    '../assets/pg/captain/cap-super.png',
   ],
   fortune: [
     '../assets/pg/titles/mouse-gran.png',

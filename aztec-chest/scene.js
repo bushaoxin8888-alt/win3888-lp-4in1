@@ -1,500 +1,518 @@
-/* ============ 方案 C：3D 阿兹特克黄金宝箱（Cofre de Oro Azteca） ============ */
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {
-  createStage,
-  createPBRMaterials,
-  makeCanvasTex,
-  makeRadialTex,
-  glowMat,
-  createCoinFountain,
-  createAmbientDust,
-  shadowAll,
-  clamp,
-  easeOutBack,
-  easeOutCubic,
-} from '../shared/three-kit.js';
+/* ============ 方案 C：1:1 真机 PG《赏金船长 Captain's Bounty》5×3 连消试玩脚本 ============ */
 import { initLandingUI } from '../shared/ui.js';
 import { createCasinoAudio } from '../shared/audio.js';
 
-const canvas = document.getElementById('gl');
+const SYMS = {
+  wild: '../assets/pg/captain/sym-wild.png',
+  scatter: '../assets/pg/captain/sym-scatter.png',
+  pirate: '../assets/pg/captain/sym-pirate.png',
+  compass: '../assets/pg/captain/sym-compass.png',
+  hook: '../assets/pg/captain/sym-hook.png',
+  bottle: '../assets/pg/captain/sym-bottle.png',
+  a: '../assets/pg/captain/sym-a.png',
+  k: '../assets/pg/captain/sym-k.png',
+  q: '../assets/pg/captain/sym-q.png',
+  j: '../assets/pg/captain/sym-j.png',
+};
+const BLUR_POOL = [
+  '../assets/pg/captain/blur-wild.png',
+  '../assets/pg/captain/blur-pirate.png',
+  '../assets/pg/captain/blur-compass.png',
+  '../assets/pg/captain/blur-a.png',
+  '../assets/pg/captain/blur-k.png',
+  '../assets/pg/captain/blur-q.png',
+];
+
+const COLS = 5;
+const ROWS = 3;
+const BET_STEPS = [5, 10, 20, 50];
+
+// 初始静态展示盘面（复刻真机饱满高级构图）
+const INITIAL_BOARD = [
+  ['compass', 'scatter', 'scatter', 'k', 'k'],
+  ['pirate', 'k', 'q', 'a', 'bottle'],
+  ['hook', 'q', 'a', 'hook', 'pirate'],
+];
+
+// 第 1 把剧本（2 连消：x1 -> x2，累计 +MX$ 380）
+const SPIN_1_SCRIPT = {
+  start: [
+    ['compass', 'pirate', 'compass', 'wild', 'k'],
+    ['pirate', 'wild', 'compass', 'hook', 'a'],
+    ['bottle', 'k', 'q', 'a', 'j'],
+  ],
+  cascades: [
+    {
+      mult: 1,
+      gain: 120,
+      label: '¡CASCADA x1! +MX$ 120',
+      winCells: [
+        [0, 0], [0, 1], [0, 2], [0, 3],
+        [1, 1], [1, 2],
+      ],
+      refill: {
+        0: ['bottle'],
+        1: ['pirate', 'hook'],
+        2: ['wild', 'pirate'],
+        3: ['compass'],
+      },
+    },
+    {
+      mult: 2,
+      gain: 260,
+      label: '¡CASCADA x2! +MX$ 260',
+      winCells: [
+        [1, 0], [1, 1], [0, 2], [1, 2], [2, 2],
+      ],
+      refill: {
+        0: ['k'],
+        1: ['q'],
+        2: ['a', 'k'],
+      },
+    },
+  ],
+};
+
+// 第 2 把剧本（4 连瀑布狂爆：x1 -> x2 -> x3 -> x5，累计直冲 MX$ 3,888 并拉起赏金船长原版三阶段大赢秀！）
+const SPIN_2_SCRIPT = {
+  start: [
+    ['bottle', 'bottle', 'wild', 'bottle', 'k'],
+    ['hook', 'compass', 'pirate', 'compass', 'a'],
+    ['a', 'k', 'q', 'j', 'pirate'],
+  ],
+  cascades: [
+    {
+      mult: 1,
+      gain: 240,
+      label: '¡CASCADA x1! +MX$ 240',
+      winCells: [[0, 0], [0, 1], [0, 2], [0, 3]],
+      refill: { 0: ['compass'], 1: ['wild'], 2: ['compass'], 3: ['wild'] },
+    },
+    {
+      mult: 2,
+      gain: 480,
+      label: '¡CASCADA x2! +MX$ 480',
+      winCells: [[0, 0], [1, 1], [0, 2], [0, 3], [1, 3]],
+      refill: { 0: ['pirate'], 1: ['pirate'], 2: ['wild'], 3: ['pirate', 'pirate'] },
+    },
+    {
+      mult: 3,
+      gain: 880,
+      label: '¡CASCADA x3! +MX$ 880',
+      winCells: [[0, 0], [0, 1], [0, 2], [1, 2], [0, 3], [1, 3]],
+      refill: { 0: ['pirate'], 1: ['wild'], 2: ['pirate', 'wild'], 3: ['wild', 'pirate'] },
+    },
+    {
+      mult: 5,
+      gain: 2288,
+      label: '☠️ ¡MÁXIMO x5! +MX$ 2,288',
+      winCells: [
+        [0, 0], [0, 1], [0, 2], [0, 3],
+        [1, 1], [1, 2], [1, 3], [2, 4],
+      ],
+      refill: null,
+    },
+  ],
+};
+
 const soundBtn = document.getElementById('sound');
 const audio = createCasinoAudio(soundBtn, 'chest');
 
 const ui = initLandingUI({
   pageKey: 'aztec-chest',
   audio,
-  onReset: () => resetChests(),
+  onReset: () => resetGame(),
 });
 
-const altarGroup = new THREE.Group();
-const stage = createStage(canvas, {
-  fov: 36,
-  fogColor: 0x110b06,
-  fogDensity: 0.024,
-  exposure: 0.84,
-  envIntensity: 0.36,
-  hemiInt: 0.42,
-  keyColor: 0xffd79b,
-  keyInt: 1.7,
-  rimColor: 0x1ff0b8,
-  rimInt: 1.4,
-  fillColor: 0xffa838,
-  fillInt: 6.0,
-  burstColor: 0xffe066,
-  bloomStrength: 0.25,
-  bloomRadius: 0.32,
-  bloomThreshold: 1.15,
-  onLayout(isPortrait, aspect, camPos, lookAt) {
-    if (isPortrait) {
-      const dist = aspect < 0.5 ? 11.4 : 10.6;
-      camPos.set(0, 1.55, dist);
-      lookAt.set(0, -0.1, 0);
-      altarGroup.position.set(0, -0.35, 0);
-      altarGroup.scale.setScalar(0.8);
-    } else {
-      camPos.set(0, 1.5, 9.5);
-      lookAt.set(0, 0.05, 0);
-      altarGroup.position.set(1.75, -0.38, 0);
-      altarGroup.scale.setScalar(0.95);
+// 同步侧边栏与抽屉内无痕跳转 143 链接
+const sideClaim = document.getElementById('side-claim');
+const drawerClaim = document.getElementById('drawer-claim');
+if (sideClaim) { sideClaim.href = ui.claimUrl; sideClaim.setAttribute('rel', 'noreferrer noopener'); }
+if (drawerClaim) { drawerClaim.href = ui.claimUrl; drawerClaim.setAttribute('rel', 'noreferrer noopener'); }
+
+// 原版海盗背景乐 bgm-mg.mp3（首次交互后轻柔循环播放，静音开关同步控制）
+let bgmEl = null;
+function ensureBgm() {
+  if (bgmEl) {
+    if (soundBtn.getAttribute('aria-pressed') === 'true' && bgmEl.paused) {
+      bgmEl.play().catch(() => {});
     }
-  },
-});
-
-if (!stage) {
-  ui.hideLoader();
-  throw new Error('WebGL unavailable');
-}
-
-const { scene, world, burstLight } = stage;
-world.add(altarGroup);
-const M = createPBRMaterials();
-
-/* ============ 阶梯状阿兹特克黑曜石祭坛底座 ============ */
-{
-  const stepMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1714,
-    metalness: 0.35,
-    roughness: 0.55,
-  });
-  const s1 = new THREE.Mesh(new RoundedBoxGeometry(6.8, 0.38, 4.4, 2, 0.06), stepMat);
-  s1.position.y = -1.65;
-  const s2 = new THREE.Mesh(new RoundedBoxGeometry(5.6, 0.34, 3.6, 2, 0.05), stepMat);
-  s2.position.y = -1.32;
-  altarGroup.add(s1, s2);
-
-  // 发光玛雅几何圆阵纹
-  const glyphTex = makeCanvasTex(512, 512, (g, w, h) => {
-    const cx = w / 2;
-    const cy = h / 2;
-    g.clearRect(0, 0, w, h);
-    g.strokeStyle = '#1ff0b8';
-    g.lineWidth = 5;
-    g.beginPath();
-    g.arc(cx, cy, 225, 0, Math.PI * 2);
-    g.stroke();
-    g.strokeStyle = '#ffbf33';
-    g.lineWidth = 4;
-    g.beginPath();
-    g.arc(cx, cy, 178, 0, Math.PI * 2);
-    g.stroke();
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * 145, cy + Math.sin(a) * 145);
-      g.lineTo(cx + Math.cos(a) * 225, cy + Math.sin(a) * 225);
-      g.stroke();
-    }
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(Math.PI / 4);
-    g.strokeStyle = '#1ff0b8';
-    g.strokeRect(-90, -90, 180, 180);
-    g.restore();
-  });
-  const glyph = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.8, 5.8),
-    new THREE.MeshBasicMaterial({
-      map: glyphTex,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-  );
-  glyph.rotation.x = -Math.PI / 2;
-  glyph.position.y = -1.13;
-  altarGroup.add(glyph);
-
-  // 祭坛暖金光晕
-  const glow = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.5, 6.5),
-    new THREE.MeshBasicMaterial({
-      map: makeRadialTex([
-        [0, '#ffae2a55'],
-        [0.45, '#1ff0b822'],
-        [1, '#0000'],
-      ]),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-  );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.y = -1.12;
-  altarGroup.add(glow);
-}
-
-/* ============ 构建 3 只黑曜石镶金阿兹特克宝箱 ============ */
-function buildChest(index) {
-  const root = new THREE.Group();
-  const basePos = [
-    new THREE.Vector3(-2.05, -0.42, -0.18),
-    new THREE.Vector3(0, -0.25, 0.42),
-    new THREE.Vector3(2.05, -0.42, -0.18),
-  ][index];
-  root.position.copy(basePos);
-  const baseScale = index === 1 ? 1.06 : 0.88;
-  root.scale.setScalar(baseScale);
-
-  // 盒体
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0x24170e,
-    metalness: 0.55,
-    roughness: 0.34,
-  });
-  const body = new THREE.Mesh(new RoundedBoxGeometry(1.52, 0.86, 1.12, 3, 0.08), bodyMat);
-  body.position.y = 0;
-  root.add(body);
-
-  // 箱体内部发光宝藏底面
-  const innerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.32, 0.92),
-    glowMat(0xffd24a, 0.8)
-  );
-  innerGlow.rotation.x = -Math.PI / 2;
-  innerGlow.position.y = 0.44;
-  root.add(innerGlow);
-
-  // 四角与两侧黄金束带
-  [-0.56, 0.56].forEach((x) => {
-    const band = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.9, 1.18, 2, 0.03), M.gold);
-    band.position.set(x, 0, 0);
-    root.add(band);
-  });
-  const bottomTrim = new THREE.Mesh(new RoundedBoxGeometry(1.58, 0.1, 1.18, 2, 0.03), M.goldAntique);
-  bottomTrim.position.y = -0.39;
-  root.add(bottomTrim);
-  const topTrim = new THREE.Mesh(new RoundedBoxGeometry(1.58, 0.09, 1.18, 2, 0.03), M.gold);
-  topTrim.position.y = 0.42;
-  root.add(topTrim);
-
-  // 独立枢轴盒盖（合页在后缘 z = -0.56, y = 0.44）
-  const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, 0.44, -0.56);
-  root.add(lidPivot);
-
-  // 实心 D 形拱盖（ExtrudeGeometry 沿 X 轴挤出宽度 1.54，精确合页对齐）
-  const archShape = new THREE.Shape();
-  archShape.absarc(0, 0, 0.56, 0, Math.PI, false);
-  archShape.lineTo(-0.56, 0);
-  archShape.closePath();
-  const archGeom = new THREE.ExtrudeGeometry(archShape, {
-    depth: 1.52,
-    bevelEnabled: true,
-    bevelThickness: 0.02,
-    bevelSize: 0.02,
-    bevelSegments: 2,
-    curveSegments: 24,
-  });
-  archGeom.rotateY(Math.PI / 2);
-  archGeom.translate(-0.76, 0, 0.56);
-  const lidMesh = new THREE.Mesh(archGeom, bodyMat);
-  lidPivot.add(lidMesh);
-
-  // 拱盖边缘金色压条（合缝前缘）
-  const lidFrontRim = new THREE.Mesh(new RoundedBoxGeometry(1.58, 0.08, 0.08, 2, 0.02), M.gold);
-  lidFrontRim.position.set(0, 0.02, 1.12);
-  lidPivot.add(lidFrontRim);
-
-  // 拱盖黄金束带
-  [-0.56, 0.56].forEach((x) => {
-    const archBand = new THREE.Mesh(
-      new THREE.TorusGeometry(0.585, 0.06, 10, 28, Math.PI),
-      M.gold
-    );
-    archBand.rotation.y = Math.PI / 2;
-    archBand.position.set(x, 0, 0.56);
-    lidPivot.add(archBand);
-  });
-
-  // 正面发光翡翠锁扣（随盒盖或崩飞）
-  const lockGroup = new THREE.Group();
-  lockGroup.position.set(0, 0.36, 0.62);
-  const lockFrame = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.42, 0.14, 2, 0.05), M.goldBright);
-  const lockGemMat = glowMat(0x1ff0b8, 1.7);
-  const lockGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), lockGemMat);
-  lockGem.position.z = 0.07;
-  lockGroup.add(lockFrame, lockGem);
-  root.add(lockGroup);
-
-  // 悬浮的神秘翡翠大钻石（开箱后升起）
-  const prizeGroup = new THREE.Group();
-  prizeGroup.position.set(0, 0.38, 0);
-  prizeGroup.scale.setScalar(0.001);
-  const diamond = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.46, 0),
-    new THREE.MeshStandardMaterial({
-      color: 0x24ffbf,
-      metalness: 0.25,
-      roughness: 0.08,
-      emissive: 0x0bd18b,
-      emissiveIntensity: 0.9,
-    })
-  );
-  diamond.scale.set(1, 1.28, 1);
-  prizeGroup.add(diamond);
-
-  const halo = new THREE.Mesh(
-    new THREE.RingGeometry(0.54, 0.72, 32),
-    glowMat(0xffe066, 1.7)
-  );
-  halo.material.side = THREE.DoubleSide;
-  prizeGroup.add(halo);
-  root.add(prizeGroup);
-
-  // 底座选择光环
-  const selectRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.95, 1.12, 40),
-    glowMat(0x1ff0b8, 1.3)
-  );
-  selectRing.material.transparent = true;
-  selectRing.material.opacity = 0.35;
-  selectRing.rotation.x = -Math.PI / 2;
-  selectRing.position.y = -0.58;
-  root.add(selectRing);
-
-  // 标记拾取对象
-  root.traverse((o) => {
-    if (o.isMesh) o.userData.chestIndex = index;
-  });
-
-  altarGroup.add(root);
-  return {
-    index,
-    root,
-    basePos,
-    baseScale,
-    lidPivot,
-    lockGroup,
-    lockGemMat,
-    innerGlow,
-    prizeGroup,
-    diamond,
-    halo,
-    selectRing,
-    hovered: false,
-  };
-}
-
-const chests = [buildChest(0), buildChest(1), buildChest(2)];
-shadowAll(altarGroup, true, true);
-
-/* ============ 粒子系统 ============ */
-const coins = createCoinFountain(altarGroup, { max: 230, floorY: -1.12, kind: 'coin' });
-const dust = createAmbientDust(scene, 0xffd26a, 130, 9.5);
-
-/* ============ 三选一开箱演出状态机 ============ */
-let state = 'idle'; // idle | charging | bursting | won
-let selectedIdx = 1;
-let phaseTime = 0;
-let lastChargeStep = 0;
-let burstFlash = 0;
-let modalTimer = 0;
-
-function selectAndOpen(idx = 1) {
-  if (state !== 'idle') return;
-  audio.unlock();
-  audio.playClick();
-  selectedIdx = idx;
-  state = 'charging';
-  phaseTime = 0;
-  lastChargeStep = 0;
-  ui.showHint(false);
-  ui.setCta('Abriendo tesoro…', true);
-  ui.setStatus('Energía: <b>¡Cargando cofre!</b>');
-}
-
-function resetChests() {
-  clearTimeout(modalTimer);
-  state = 'idle';
-  phaseTime = 0;
-  lastChargeStep = 0;
-  burstFlash = 0;
-  burstLight.intensity = 0;
-  coins.clear();
-  chests.forEach((c) => {
-    c.root.position.copy(c.basePos);
-    c.root.scale.setScalar(c.baseScale);
-    c.root.rotation.set(0, 0, 0);
-    c.root.visible = true;
-    c.lidPivot.rotation.x = 0;
-    c.lockGroup.visible = true;
-    c.lockGroup.position.set(0, 0.36, 0.62);
-    c.lockGroup.rotation.set(0, 0, 0);
-    c.lockGemMat.color.setHex(0x1ff0b8).multiplyScalar(1.7);
-    c.innerGlow.material.color.setHex(0xffd24a).multiplyScalar(0.8);
-    c.prizeGroup.position.set(0, 0.38, 0);
-    c.prizeGroup.scale.setScalar(0.001);
-  });
-  ui.setCta('¡Abrir Cofre Dorado!', false);
-  ui.setStatus('Cofres listos: <b>3 / 3</b>');
-  ui.showHint(true, '👆 ¡Elige 1 de los 3 cofres!');
-}
-
-ui.ctaBtn.addEventListener('click', () => selectAndOpen(1));
-
-const pickTargets = chests.map((c) => c.root);
-canvas.addEventListener('pointermove', (e) => {
-  if (state !== 'idle') {
-    canvas.classList.remove('hover');
     return;
   }
-  const hits = stage.pick(e.clientX, e.clientY, pickTargets);
-  const hitIdx = hits.length > 0 ? hits[0].object.userData.chestIndex : -1;
-  chests.forEach((c) => (c.hovered = c.index === hitIdx));
-  canvas.classList.toggle('hover', hitIdx >= 0);
-  if (hitIdx >= 0) audio.playHover();
+  bgmEl = new Audio('../assets/pg/captain/bgm-mg.mp3');
+  bgmEl.loop = true;
+  bgmEl.volume = 0.28;
+  bgmEl.muted = soundBtn.getAttribute('aria-pressed') === 'false';
+  bgmEl.play().catch(() => {});
+}
+soundBtn.addEventListener('click', () => {
+  if (!bgmEl) return;
+  const on = soundBtn.getAttribute('aria-pressed') === 'true';
+  bgmEl.muted = !on;
 });
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (state !== 'idle') return;
-  audio.unlock();
-  const hits = stage.pick(e.clientX, e.clientY, pickTargets);
-  if (hits.length > 0 && hits[0].object.userData.chestIndex != null) {
-    selectAndOpen(hits[0].object.userData.chestIndex);
-  }
-});
+/* ============ DOM 引用与状态 ============ */
+const shellEl = document.getElementById('cb-shell');
+const gridEl = document.getElementById('cb-grid');
+const fxCanvas = document.getElementById('cb-fx-canvas');
+const fxCtx = fxCanvas.getContext('2d');
+const floatWinEl = document.getElementById('cb-float-win');
+const infoTextEl = document.getElementById('cb-info-text');
+const freeLabelEl = document.getElementById('cb-free-label');
+const balanceEl = document.getElementById('cb-balance');
+const betEl = document.getElementById('cb-bet');
+const winEl = document.getElementById('cb-win');
+const spinBtn = document.getElementById('go');
+const spinBadgeEl = document.getElementById('cb-spin-badge');
+const spinHintEl = document.getElementById('cb-spin-hint');
+const turboBtn = document.getElementById('btn-turbo');
+const autoBtn = document.getElementById('btn-auto');
+const minusBtn = document.getElementById('btn-minus');
+const plusBtn = document.getElementById('btn-plus');
+const menuBtn = document.getElementById('btn-menu');
+const drawerEl = document.getElementById('cb-drawer');
+const drawerClose = document.getElementById('cb-drawer-close');
+const mtpSlots = Array.from(document.querySelectorAll('.cb-mtp-slot'));
 
-/* ============ 主循环 ============ */
-let prev = performance.now();
-let elapsed = 0;
-ui.hideLoader();
-setTimeout(() => {
-  if (state === 'idle') ui.showHint(true);
-}, 900);
+let board = INITIAL_BOARD.map((row) => [...row]);
+let cells = [];
+let balance = 100;
+let betIdx = 1;
+let spinsLeft = 2;
+let busy = false;
+let turbo = false;
+let autoPlay = false;
 
-function tick(now) {
-  requestAnimationFrame(tick);
-  const dt = Math.min(0.05, (now - prev) / 1000);
-  prev = now;
-  elapsed += dt;
+const sleep = (ms) => new Promise((r) => setTimeout(r, turbo ? Math.max(80, Math.round(ms * 0.52)) : ms));
+const fmt = (n) => `MX$ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  if (state === 'idle') {
-    chests.forEach((c, i) => {
-      const floatY = Math.sin(elapsed * 2.1 + i * 1.4) * 0.08;
-      const hoverBoost = c.hovered ? 0.16 : 0;
-      c.root.position.y = c.basePos.y + floatY + hoverBoost;
-      c.root.scale.lerp(new THREE.Vector3().setScalar(c.baseScale * (c.hovered ? 1.1 : 1)), dt * 8);
-      c.root.rotation.y = Math.sin(elapsed * 0.8 + i) * 0.08;
-      c.selectRing.material.opacity = c.hovered ? 0.85 : 0.25 + Math.sin(elapsed * 3 + i) * 0.12;
-      c.lockGemMat.color.setHex(0x1ff0b8).multiplyScalar(c.hovered ? 2.5 : 1.55);
-    });
-  } else if (state === 'charging') {
-    phaseTime += dt;
-    const p = clamp(phaseTime / 1.45, 0, 1);
-    const step = Math.min(3, Math.floor(p * 3) + 1);
-    if (step !== lastChargeStep) {
-      lastChargeStep = step;
-      audio.playChargeStep(step);
-      stage.shake(0.22 + step * 0.14);
-      ui.setStatus(`⚡ Rompiendo sello <b>${step} / 3</b>…`);
-    }
-
-    chests.forEach((c) => {
-      if (c.index === selectedIdx) {
-        c.root.position.lerp(new THREE.Vector3(0, -0.05, 0.72), dt * 5.2);
-        const s = THREE.MathUtils.lerp(c.root.scale.x, 1.38, dt * 4.5);
-        c.root.scale.setScalar(s);
-        // 渐强震颤
-        const amp = 0.04 + p * 0.14;
-        c.root.rotation.z = Math.sin(elapsed * (35 + p * 35)) * amp;
-        c.root.rotation.y = Math.sin(elapsed * 18) * 0.06;
-        c.lockGemMat.color.setHex(0xfff4c2).multiplyScalar(2.0 + p * 2.2);
-        c.innerGlow.material.color.setHex(0xffe066).multiplyScalar(1.2 + p * 2.0);
-      } else {
-        // 未选中宝箱退后缩小
-        const backX = c.basePos.x * 1.18;
-        c.root.position.lerp(new THREE.Vector3(backX, c.basePos.y - 0.15, -1.55), dt * 4.5);
-        c.root.scale.lerp(new THREE.Vector3().setScalar(0.62), dt * 4.5);
-        c.selectRing.material.opacity = 0.05;
-      }
-    });
-
-    if (p >= 1) {
-      state = 'bursting';
-      phaseTime = 0;
-      burstFlash = 1.0;
-      audio.playChestBurst();
-      audio.playMegaWin();
-      stage.shake(1.2);
-      stage.punchZoom(0.92);
-      ui.setStatus('💎 <b>¡TESORO LEGENDARIO ABIERTO!</b>');
-      coins.burst(new THREE.Vector3(0, 0.45, 0.85), 145, {
-        vx: 4.8,
-        vyMin: 5.0,
-        vyMax: 10.6,
-        vzMin: 0.8,
-        vzMax: 4.8,
-      });
-      setTimeout(() => {
-        if (state === 'bursting' || state === 'won') {
-          coins.burst(new THREE.Vector3(0, 0.5, 0.9), 80, {
-            vx: 4.4,
-            vyMin: 4.4,
-            vyMax: 9.0,
-            vzMin: 0.6,
-            vzMax: 4.2,
-          });
-        }
-      }, 380);
-      modalTimer = setTimeout(() => {
-        if (state === 'bursting') {
-          state = 'won';
-          ui.openWinModal();
-        }
-      }, 720);
-    }
-  } else if (state === 'bursting' || state === 'won') {
-    phaseTime += dt;
-    const c = chests[selectedIdx];
-    c.root.rotation.z *= 0.85;
-    c.root.rotation.y *= 0.9;
-    // 盒盖向后猛然弹开 115°
-    const lidP = clamp(phaseTime / 0.42, 0, 1);
-    c.lidPivot.rotation.x = -easeOutBack(lidP, 2.0) * 2.02;
-    // 锁扣崩飞
-    c.lockGroup.position.y += dt * 4.5;
-    c.lockGroup.position.z += dt * 5.2;
-    c.lockGroup.rotation.x += dt * 11;
-    if (phaseTime > 0.55) c.lockGroup.visible = false;
-
-    // 翡翠大钻石升起旋转
-    const dp = clamp(phaseTime / 0.72, 0, 1);
-    c.prizeGroup.scale.setScalar(Math.max(0.001, easeOutBack(dp, 1.8) * 1.15));
-    c.prizeGroup.position.y = 0.45 + easeOutCubic(dp) * 1.38 + Math.sin(elapsed * 2.8) * 0.06;
-    c.diamond.rotation.y += dt * 2.4;
-    c.halo.rotation.z -= dt * 1.4;
-  }
-
-  if (burstFlash > 0) {
-    burstFlash = Math.max(0, burstFlash - dt * 0.85);
-    burstLight.intensity = burstFlash * 40;
-  }
-
-  coins.update(dt);
-  dust.update(dt, elapsed);
-  stage.render(dt);
+function updateHud({ win = 0, mult = 1 } = {}) {
+  balanceEl.textContent = fmt(balance);
+  betEl.textContent = fmt(BET_STEPS[betIdx]);
+  winEl.textContent = fmt(win);
+  spinBadgeEl.textContent = String(spinsLeft);
+  freeLabelEl.textContent = spinsLeft > 0 ? `${spinsLeft} GIRO${spinsLeft > 1 ? 'S' : ''} GRATIS` : '¡SÚPER PREMIO!';
+  mtpSlots.forEach((slot) => {
+    slot.classList.toggle('active', Number(slot.dataset.mult) === mult);
+  });
 }
 
-requestAnimationFrame(tick);
+function setInfo(html) {
+  infoTextEl.innerHTML = html;
+}
+
+function showFloatWin(text) {
+  floatWinEl.textContent = text;
+  floatWinEl.classList.remove('show');
+  void floatWinEl.offsetWidth;
+  floatWinEl.classList.add('show');
+}
+
+function shakeShell() {
+  shellEl.classList.remove('shake');
+  void shellEl.offsetWidth;
+  shellEl.classList.add('shake');
+}
+
+/* ============ 网格渲染与爆发粒子 ============ */
+function buildGrid() {
+  gridEl.innerHTML = '';
+  cells = [];
+  for (let r = 0; r < ROWS; r++) {
+    const rowArr = [];
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cb-cell';
+      const img = document.createElement('img');
+      img.src = SYMS[board[r][c]];
+      img.alt = board[r][c];
+      cell.appendChild(img);
+      gridEl.appendChild(cell);
+      rowArr.push({ cell, img });
+    }
+    cells.push(rowArr);
+  }
+}
+
+function setCellSym(r, c, key) {
+  board[r][c] = key;
+  cells[r][c].img.src = SYMS[key];
+  cells[r][c].img.alt = key;
+}
+
+// 爆炸金光碎片 Canvas
+let particles = [];
+let pRaf = 0;
+function resizeFx() {
+  const rect = fxCanvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fxCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  fxCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeFx);
+
+function burstCellSparks(winCells) {
+  resizeFx();
+  const wrapRect = fxCanvas.getBoundingClientRect();
+  for (const [r, c] of winCells) {
+    const cr = cells[r][c].cell.getBoundingClientRect();
+    const cx = cr.left - wrapRect.left + cr.width / 2;
+    const cy = cr.top - wrapRect.top + cr.height / 2;
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 45,
+        life: 0,
+        maxLife: 0.45 + Math.random() * 0.35,
+        r: 2.5 + Math.random() * 4,
+      });
+    }
+  }
+  if (!pRaf) stepSparks();
+}
+
+let lastPt = performance.now();
+function stepSparks() {
+  pRaf = requestAnimationFrame(stepSparks);
+  const now = performance.now();
+  const dt = Math.min(0.04, (now - lastPt) / 1000);
+  lastPt = now;
+  const w = fxCanvas.clientWidth;
+  const h = fxCanvas.clientHeight;
+  fxCtx.clearRect(0, 0, w, h);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life += dt;
+    if (p.life >= p.maxLife) {
+      particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 320 * dt;
+    const alpha = 1 - p.life / p.maxLife;
+    fxCtx.fillStyle = `rgba(255, 224, 92, ${alpha})`;
+    fxCtx.beginPath();
+    fxCtx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+    fxCtx.fill();
+  }
+  if (particles.length === 0) {
+    cancelAnimationFrame(pRaf);
+    pRaf = 0;
+  }
+}
+
+/* ============ 真机 5 列错峰滚轴与瀑布连消演出 ============ */
+async function spinToBoard(targetBoard) {
+  audio.playReelSpin();
+  spinBtn.classList.add('spinning');
+  // 全部切模糊滚动状态
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      cells[r][c].cell.classList.remove('win', 'explode', 'drop', 'landed');
+      cells[r][c].cell.classList.add('spinning');
+      cells[r][c].img.src = BLUR_POOL[(c * 3 + r) % BLUR_POOL.length];
+    }
+  }
+  // 模糊帧动态切换
+  let ticks = 0;
+  const blurTimer = setInterval(() => {
+    ticks++;
+    for (let c = 0; c < COLS; c++) {
+      if (!cells[0][c].cell.classList.contains('spinning')) continue;
+      for (let r = 0; r < ROWS; r++) {
+        cells[r][c].img.src = BLUR_POOL[(ticks + c + r) % BLUR_POOL.length];
+      }
+    }
+  }, 75);
+
+  await sleep(340);
+
+  // 5 列错峰急停弹跳
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      cells[r][c].cell.classList.remove('spinning');
+      setCellSym(r, c, targetBoard[r][c]);
+      cells[r][c].cell.classList.add('landed');
+    }
+    audio.playReelStop(c % 3);
+    await sleep(c === COLS - 1 ? 180 : 140);
+  }
+  clearInterval(blurTimer);
+  audio.stopReelSpin();
+  spinBtn.classList.remove('spinning');
+}
+
+async function runCascade(step, totalWinObj) {
+  updateHud({ win: totalWinObj.sum, mult: step.mult });
+  audio.playChargeStep(step.mult >= 5 ? 4 : step.mult >= 3 ? 3 : step.mult >= 2 ? 2 : 1);
+  setInfo(`<strong>${step.label}</strong>`);
+  showFloatWin(`x${step.mult} · +MX$ ${step.gain.toLocaleString('en-US')}`);
+
+  // 1) 中奖格子高亮脉冲
+  step.winCells.forEach(([r, c]) => cells[r][c].cell.classList.add('win'));
+  await sleep(520);
+
+  // 2) 炸裂爆发粒子 + 累计奖金
+  burstCellSparks(step.winCells);
+  shakeShell();
+  step.winCells.forEach(([r, c]) => {
+    cells[r][c].cell.classList.remove('win');
+    cells[r][c].cell.classList.add('explode');
+  });
+  totalWinObj.sum += step.gain;
+  balance += step.gain;
+  updateHud({ win: totalWinObj.sum, mult: step.mult });
+  audio.playCoinShower(step.mult >= 3 ? 12 : 7);
+  await sleep(360);
+
+  // 3) 重力下坠补位
+  if (step.refill) {
+    const winSet = new Set(step.winCells.map(([r, c]) => `${r}-${c}`));
+    for (let c = 0; c < COLS; c++) {
+      const survivors = [];
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (!winSet.has(`${r}-${c}`)) survivors.push(board[r][c]);
+      }
+      const incoming = step.refill[c] || [];
+      const newCol = [...survivors, ...incoming];
+      while (newCol.length < ROWS) newCol.push('k');
+      for (let r = ROWS - 1; r >= 0; r--) {
+        const key = newCol[ROWS - 1 - r];
+        const cellObj = cells[r][c].cell;
+        cellObj.classList.remove('explode', 'win', 'drop', 'landed');
+        setCellSym(r, c, key);
+        if (winSet.has(`${r}-${c}`) || r < incoming.length) {
+          void cellObj.offsetWidth;
+          cellObj.classList.add('drop');
+        }
+      }
+    }
+    await sleep(420);
+  }
+}
+
+async function handleSpin() {
+  if (busy || spinsLeft <= 0) return;
+  busy = true;
+  audio.unlock();
+  audio.playClick();
+  ensureBgm();
+  spinHintEl.classList.add('hidden');
+  spinBtn.classList.remove('pulse');
+  spinBtn.disabled = true;
+
+  const isFirst = spinsLeft === 2;
+  spinsLeft--;
+  const script = isFirst ? SPIN_1_SCRIPT : SPIN_2_SCRIPT;
+  const totalWinObj = { sum: 0 };
+
+  updateHud({ win: 0, mult: 1 });
+  setInfo(isFirst ? 'Girando rodillos… ¡Busca el <strong>WILD</strong>!' : '¡Último giro gratis! <strong>¡A por el x5!</strong>');
+
+  await spinToBoard(script.start);
+
+  for (const step of script.cascades) {
+    await runCascade(step, totalWinObj);
+  }
+
+  if (isFirst) {
+    audio.playSmallWin();
+    setInfo(`¡Ganaste <strong>MX$ ${totalWinObj.sum.toLocaleString('en-US')}</strong>! Te queda <strong>1 GIRO GRATIS</strong>.`);
+    busy = false;
+    spinBtn.disabled = false;
+    spinBtn.classList.add('pulse');
+    spinHintEl.textContent = '🔥 ¡Último giro x5!';
+    spinHintEl.classList.remove('hidden');
+    if (autoPlay) {
+      await sleep(700);
+      if (spinsLeft === 1 && !busy) handleSpin();
+    }
+  } else {
+    // 第 2 把超级爆奖：原版加农炮轰爆 + 无缝拉起《赏金船长》原版三阶段大赢秀！
+    if (bgmEl) bgmEl.pause();
+    audio.playChestBurst();
+    shakeShell();
+    setInfo('☠️ <strong>¡SÚPER MEGA PREMIO · MX$ 3,888!</strong>');
+    await sleep(580);
+    busy = false;
+    spinBtn.disabled = false;
+    autoPlay = false;
+    autoBtn.setAttribute('aria-pressed', 'false');
+    ui.openWinModal({ amount: 3888 });
+  }
+}
+
+function resetGame() {
+  balance = 100;
+  spinsLeft = 2;
+  busy = false;
+  autoPlay = false;
+  board = INITIAL_BOARD.map((row) => [...row]);
+  buildGrid();
+  updateHud({ win: 0, mult: 1 });
+  autoBtn.setAttribute('aria-pressed', 'false');
+  spinBtn.disabled = false;
+  spinBtn.classList.remove('spinning');
+  spinBtn.classList.add('pulse');
+  spinHintEl.textContent = '👇 ¡GIRA!';
+  spinHintEl.classList.remove('hidden');
+  setInfo('¡Toca el timón para tus <strong>2 GIROS GRATIS</strong>!');
+  if (bgmEl && soundBtn.getAttribute('aria-pressed') === 'true') {
+    bgmEl.currentTime = 0;
+    bgmEl.play().catch(() => {});
+  }
+}
+
+/* ============ 事件绑定 ============ */
+spinBtn.addEventListener('click', handleSpin);
+turboBtn.addEventListener('click', () => {
+  audio.unlock();
+  audio.playClick();
+  turbo = !turbo;
+  turboBtn.setAttribute('aria-pressed', String(turbo));
+});
+autoBtn.addEventListener('click', () => {
+  audio.unlock();
+  audio.playClick();
+  autoPlay = !autoPlay;
+  autoBtn.setAttribute('aria-pressed', String(autoPlay));
+  if (autoPlay && !busy && spinsLeft > 0) handleSpin();
+});
+minusBtn.addEventListener('click', () => {
+  audio.unlock();
+  audio.playClick();
+  betIdx = Math.max(0, betIdx - 1);
+  updateHud({ win: 0, mult: 1 });
+});
+plusBtn.addEventListener('click', () => {
+  audio.unlock();
+  audio.playClick();
+  betIdx = Math.min(BET_STEPS.length - 1, betIdx + 1);
+  updateHud({ win: 0, mult: 1 });
+});
+menuBtn.addEventListener('click', () => {
+  audio.unlock();
+  audio.playClick();
+  drawerEl.classList.add('open');
+  drawerEl.setAttribute('aria-hidden', 'false');
+});
+drawerClose.addEventListener('click', () => {
+  drawerEl.classList.remove('open');
+  drawerEl.setAttribute('aria-hidden', 'true');
+});
+drawerEl.addEventListener('click', (e) => {
+  if (e.target === drawerEl) {
+    drawerEl.classList.remove('open');
+    drawerEl.setAttribute('aria-hidden', 'true');
+  }
+});
+
+buildGrid();
+updateHud({ win: 0, mult: 1 });
+resizeFx();
